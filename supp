@@ -1,0 +1,23 @@
+from aiogram import Bot, Dispatcher, executor, types
+
+TOKEN = "ТОКЕН_ОТ_BOTFATHER"
+MANAGERS_CHAT_ID = -1003173446264  # замени на ID своей группы
+
+bot = Bot(token=TOKEN)
+dp = Dispatcher(bot)
+
+# Когда клиент пишет — пересылаем в чат менеджеров
+@dp.message_handler(lambda m: m.chat.id != MANAGERS_CHAT_ID)
+async def forward_to_team(message: types.Message):
+    forwarded = await bot.forward_message(MANAGERS_CHAT_ID, message.chat.id, message.message_id)
+    await bot.send_message(MANAGERS_CHAT_ID, f"👤 Сообщение от пользователя @{message.from_user.username or message.from_user.id}")
+    await message.reply("✅ Ваш вопрос отправлен в поддержку, ожидайте ответа!")
+
+# Когда менеджер отвечает — пересылаем клиенту
+@dp.message_handler(lambda m: m.chat.id == MANAGERS_CHAT_ID, content_types=['text'])
+async def reply_to_client(message: types.Message):
+    if message.reply_to_message and message.reply_to_message.forward_from:
+        user_id = message.reply_to_message.forward_from.id
+        await bot.send_message(user_id, f"💬 Ответ поддержки: {message.text}")
+
+executor.start_polling(dp)
